@@ -16,13 +16,15 @@ def load_model():
 paket = load_model()
 modell = paket["modell"]
 features = paket["features"]
-schwellenwert = paket["schwellenwert_kw"]
+schwellenwert_global = paket["schwellenwert_kw"]
+bin_thresholds = paket.get("bin_thresholds_kw", {})
+wind_bins = paket.get("wind_bins", [])
 
 st.title(
     "Windenergieanlage Kelmarsh 1 – SHM & Leistungskennlinien-Überwachung"
 )
 st.caption(
-    "Physics-Informed Digital Twin & Residuenbasierte Anomalieerkennung (Power Curve Monitoring)"
+    "Physics-Informed Digital Twin v2.0 & Regime-basierte Anomalieerkennung (3σ(v) Power Curve Monitoring)"
 )
 
 st.sidebar.header("SCADA-Sensordaten (Eingabe)")
@@ -49,6 +51,15 @@ if wind < 3.5 or pitch > 25.0:
 
 residuum = soll_leistung - reale_leistung
 
+# v2.0: Dynamischen 3σ(v)-Schwellenwert für das aktuelle Windgeschwindigkeits-Regime bestimmen
+if wind_bins and bin_thresholds:
+  aktuelles_bin = pd.cut([wind], bins=wind_bins)[0]
+  aktiver_schwellenwert = float(
+      bin_thresholds.get(aktuelles_bin, schwellenwert_global)
+  )
+else:
+  aktiver_schwellenwert = schwellenwert_global
+
 col1, col2, col3 = st.columns(3)
 col1.metric("Erwartete Leistung (Soll)", f"{soll_leistung:.1f} kW")
 col2.metric("Gemessene Leistung (Ist)", f"{reale_leistung:.1f} kW")
@@ -61,11 +72,11 @@ col3.metric(
 
 st.divider()
 
-if wind >= 4.0 and residuum > schwellenwert:
+if wind >= 4.0 and residuum > aktiver_schwellenwert:
   st.error(
-      f"⚠️ **SHM-ALARM (Anomalie erkannt):** Der Leistungsverlust ({residuum:.1f} kW) überschreitet den 3σ-Schwellenwert ({schwellenwert:.1f} kW). Mögliche Ursachen: Blattvereisung, Pitch-Fehler oder mechanische Degradation."
+      f"⚠️ **SHM-ALARM (Anomalie erkannt):** Der Leistungsverlust ({residuum:.1f} kW) überschreitet den dynamischen 3σ(v)-Schwellenwert ({aktiver_schwellenwert:.1f} kW). Mögliche Ursachen: Blattvereisung, Pitch-Fehler oder mechanische Degradation."
   )
 else:
   st.success(
-      f"✅ **NORMALBETRIEB:** Die Anlage arbeitet innerhalb der validierten Leistungskennlinie (3σ-Toleranz: ±{schwellenwert:.1f} kW)."
+      f"✅ **NORMALBETRIEB:** Die Anlage arbeitet innerhalb der validierten Leistungskennlinie (3σ(v)-Toleranz: ±{aktiver_schwellenwert:.1f} kW)."
   )
