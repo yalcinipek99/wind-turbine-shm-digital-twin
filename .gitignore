@@ -1,0 +1,14 @@
+﻿# Buyuk model ve veri dosyalari (GitHub 100 MB siniri)
+kelmarsh_shm_modell.joblib
+*.joblib
+data/
+
+# Yerel calistirma ve gecici dosyalar
+app.bat
+requirements_local.txt
+
+# Python / Jupyter gecici artıkları
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
